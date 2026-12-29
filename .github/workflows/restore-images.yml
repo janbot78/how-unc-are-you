@@ -1,0 +1,31 @@
+name: Restore binary images
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".binary-upload/**"
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode, verify, and commit images
+        run: |
+          set -euo pipefail
+          cd .binary-upload
+          find . -type f -name '*.b64' | while IFS= read -r f; do
+            dest="../${f#./}"
+            dest="${dest%.b64}"
+            mkdir -p "$(dirname "$dest")"
+            base64 --decode "$f" > "$dest"
+          done
+          cd ..
+          sha256sum --check .binary-upload/SHA256SUMS
+          git add -- apple-touch-icon.png og.jpg tiers/full.jpg tiers/legendary.jpg tiers/parttime.jpg tiers/training.jpg tiers/youngin.jpg
+          git rm -r .binary-upload .github/workflows/restore-images.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add original binary images"
+          git push origin HEAD:main
